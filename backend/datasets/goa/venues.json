@@ -1,0 +1,192 @@
+[
+  {
+    "venueId": "goa_venue_001",
+    "destination": "goa",
+    "name": "Mock Garden Bistro",
+    "category": "dinner",
+    "activityCategories": ["food"],
+    "description": "A garden restaurant offering affordable plant-based meals and gluten-free options.",
+    "pricePerPersonMinor": 35000,
+    "dietaryTags": [
+      "vegetarian",
+      "vegan",
+      "gluten_free",
+      "dairy_free"
+    ],
+    "hours": {
+      "open": "11:00",
+      "close": "22:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8600, 15.4920]
+    },
+    "rating": 4.5,
+    "popularity": 85
+  },
+  {
+    "venueId": "goa_venue_002",
+    "destination": "goa",
+    "name": "Mock Coastal Kitchen",
+    "category": "dinner",
+    "activityCategories": ["food"],
+    "description": "A casual coastal restaurant serving seafood and halal-compatible meal options.",
+    "pricePerPersonMinor": 45000,
+    "dietaryTags": [
+      "non_vegetarian",
+      "halal",
+      "vegetarian"
+    ],
+    "hours": {
+      "open": "12:00",
+      "close": "23:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8650, 15.4940]
+    },
+    "rating": 4.3,
+    "popularity": 80
+  },
+  {
+    "venueId": "goa_venue_003",
+    "destination": "goa",
+    "name": "Mock Luxury Dining",
+    "category": "dinner",
+    "activityCategories": ["food"],
+    "description": "A premium dining venue with an extensive plant-based menu.",
+    "pricePerPersonMinor": 150000,
+    "dietaryTags": [
+      "vegetarian",
+      "vegan",
+      "gluten_free"
+    ],
+    "hours": {
+      "open": "12:00",
+      "close": "23:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8580, 15.4910]
+    },
+    "rating": 4.9,
+    "popularity": 95
+  },
+  {
+    "venueId": "goa_venue_004",
+    "destination": "goa",
+    "name": "Mock Early Bird Cafe",
+    "category": "cafe",
+    "activityCategories": ["food", "relaxation"],
+    "description": "A breakfast cafe with restricted morning operating hours.",
+    "pricePerPersonMinor": 20000,
+    "dietaryTags": [
+      "vegetarian",
+      "vegan"
+    ],
+    "hours": {
+      "open": "07:00",
+      "close": "12:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8550, 15.4890]
+    },
+    "rating": 4.2,
+    "popularity": 72
+  },
+  {
+    "venueId": "goa_venue_005",
+    "destination": "goa",
+    "name": "Mock Jain Food House",
+    "category": "dinner",
+    "activityCategories": ["food"],
+    "description": "A vegetarian dining venue offering Jain-compatible meals.",
+    "pricePerPersonMinor": 30000,
+    "dietaryTags": [
+      "vegetarian",
+      "jain"
+    ],
+    "hours": {
+      "open": "10:00",
+      "close": "21:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8520, 15.4880]
+    },
+    "rating": 4.4,
+    "popularity": 78
+  },
+  {
+    "venueId": "goa_venue_006",
+    "destination": "goa",
+    "name": "Mock Beach Adventure",
+    "category": "activity",
+    "activityCategories": [
+      "adventure",
+      "beach"
+    ],
+    "description": "A fictional coastal adventure activity for small travel groups.",
+    "pricePerPersonMinor": 80000,
+    "dietaryTags": [],
+    "hours": {
+      "open": "09:00",
+      "close": "17:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.7800, 15.5400]
+    },
+    "rating": 4.6,
+    "popularity": 88
+  },
+  {
+    "venueId": "goa_venue_007",
+    "destination": "goa",
+    "name": "Mock Budget Hostel",
+    "category": "accommodation",
+    "activityCategories": ["relaxation"],
+    "description": "A fictional budget hostel with round-the-clock reception.",
+    "pricePerPersonMinor": 100000,
+    "priceUnit": "per_person_per_night",
+    "dietaryTags": [],
+    "hours": {
+      "open": "00:00",
+      "close": "00:00",
+      "is24Hours": true
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8590, 15.4950]
+    },
+    "rating": 4.1,
+    "popularity": 75
+  },
+  {
+    "venueId": "goa_venue_008",
+    "destination": "goa",
+    "name": "Mock Midnight Cafe",
+    "category": "cafe",
+    "activityCategories": [
+      "food",
+      "nightlife"
+    ],
+    "description": "A late-night cafe with operating hours extending past midnight.",
+    "pricePerPersonMinor": 25000,
+    "dietaryTags": [
+      "vegetarian",
+      "vegan"
+    ],
+    "hours": {
+      "open": "18:00",
+      "close": "02:00"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [73.8610, 15.4890]
+    },
+    "rating": 4.0,
+    "popularity": 70
+  }
+]
