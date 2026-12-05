@@ -1,25 +1,29 @@
 import { RefreshToken } from "./refresh-token.model.js";
 
-// Store a refresh token
+import {
+  TOKEN_REVOCATION_REASONS,
+} from "../../constants/auth.constants.js";
+
 export const createRefreshTokenRecord = async (
   data,
   dbSession = null
 ) => {
-  const record = new RefreshToken(data);
+  const token = new RefreshToken(data);
 
-  return record.save({
+  return token.save({
     session: dbSession,
   });
 };
 
-// Find a token, including revoked tokens
 export const findRefreshTokenByHash = async (
   tokenHash,
   dbSession = null
 ) => {
   return RefreshToken.findOne({
     tokenHash,
-  }).session(dbSession);
+  })
+    .session(dbSession)
+    .lean();
 };
 
 export const revokeRefreshToken = async (
@@ -34,6 +38,7 @@ export const revokeRefreshToken = async (
       revokedAt: null,
       expiresAt: { $gt: new Date() },
     },
+
     {
       $set: {
         revokedAt: new Date(),
@@ -41,6 +46,7 @@ export const revokeRefreshToken = async (
         replacedByTokenId: replacementId,
       },
     },
+
     {
       returnDocument: "after",
       runValidators: true,
@@ -49,10 +55,9 @@ export const revokeRefreshToken = async (
   );
 };
 
-// Revoke all active tokens in a session
 export const revokeSessionTokens = async (
   sessionId,
-  reason = "logout",
+  reason = TOKEN_REVOCATION_REASONS.LOGOUT,
   dbSession = null
 ) => {
   return RefreshToken.updateMany(
@@ -60,12 +65,14 @@ export const revokeSessionTokens = async (
       sessionId,
       revokedAt: null,
     },
+
     {
       $set: {
         revokedAt: new Date(),
         revocationReason: reason,
       },
     },
+
     {
       runValidators: true,
       session: dbSession,
@@ -73,10 +80,9 @@ export const revokeSessionTokens = async (
   );
 };
 
-// Revoke all sessions belonging to a user
 export const revokeAllUserTokens = async (
   userId,
-  reason = "logout_all",
+  reason = TOKEN_REVOCATION_REASONS.LOGOUT_ALL,
   dbSession = null
 ) => {
   return RefreshToken.updateMany(
@@ -84,15 +90,51 @@ export const revokeAllUserTokens = async (
       userId,
       revokedAt: null,
     },
+
     {
       $set: {
         revokedAt: new Date(),
         revocationReason: reason,
       },
     },
+
     {
       runValidators: true,
       session: dbSession,
     }
   );
+};
+
+export const findActiveSessionToken = async (
+  sessionId,
+  dbSession = null
+) => {
+  return RefreshToken.findOne({
+    sessionId,
+    revokedAt: null,
+    expiresAt: {
+      $gt: new Date(),
+    },
+  })
+    .session(dbSession)
+    .lean();
+};
+
+export const findActiveUserSessions = async (
+  userId,
+  dbSession = null
+) => {
+  return RefreshToken.find({
+    userId,
+    revokedAt: null,
+    expiresAt: {
+      $gt: new Date(),
+    },
+  })
+    .sort({
+      createdAt: -1,
+      _id: -1,
+    })
+    .session(dbSession)
+    .lean();
 };

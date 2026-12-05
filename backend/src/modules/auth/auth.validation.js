@@ -58,3 +58,15 @@ export const loginSchema = z
       ),
   })
   .strict();
+  export const refreshTokenSchema = z
+  .string()
+  .length(AUTH_LIMITS.REFRESH_TOKEN_LENGTH)
+  .regex(
+    /^[a-f0-9]{128}$/,
+    "Invalid refresh token format"
+  );
+
+export const refreshBodySchema = z
+  .object({})
+  .strict();
+

@@ -5,16 +5,22 @@ import { rateLimit } from "express-rate-limit";
 import {
   register,
   login,
+  refresh,
 } from "./auth.controller.js";
 
 import {
   registerSchema,
   loginSchema,
+  refreshBodySchema,
 } from "./auth.validation.js";
 
 import {
   validate,
 } from "../../middlewares/validate.middleware.js";
+
+import {
+  requireTrustedOrigin,
+} from "../../middlewares/origin.middleware.js";
 
 import {
   AUTH_LIMITS,
@@ -60,6 +66,24 @@ const loginLimiter = rateLimit({
   },
 });
 
+const refreshLimiter = rateLimit({
+  windowMs: AUTH_LIMITS.REFRESH_WINDOW_MS,
+
+  limit: AUTH_LIMITS.REFRESH_RATE_LIMIT,
+
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+
+    message:
+      "Too many refresh requests. Try again later.",
+
+    code: "RATE_LIMIT_EXCEEDED",
+  },
+});
+
 router.post(
   "/register",
 
@@ -75,9 +99,30 @@ router.post(
 
   loginLimiter,
 
+  requireTrustedOrigin,
+
   validate(loginSchema),
 
   login
+);
+
+router.post(
+  "/refresh",
+
+  refreshLimiter,
+
+  requireTrustedOrigin,
+
+  // Express may leave req.body undefined
+  // when no request body is supplied.
+  (req, res, next) => {
+    req.body ??= {};
+    next();
+  },
+
+  validate(refreshBodySchema),
+
+  refresh
 );
 
 export default router;

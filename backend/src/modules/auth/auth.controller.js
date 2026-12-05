@@ -1,14 +1,25 @@
 import {
   registerUser,
-  loginUser
+  loginUser,
+  refreshUserSession,
 } from "./auth.service.js";
 
 import {
   asyncHandler,
 } from "../../utils/async-handler.js";
+
 import {
   setRefreshTokenCookie,
+  clearRefreshTokenCookie,
 } from "../../utils/cookie.utils.js";
+
+import {
+  AUTH_COOKIES,
+} from "../../constants/auth.constants.js";
+
+import {
+  AppError,
+} from "../../utils/app-error.js";
 
 export const register = asyncHandler(
   async (req, res) => {
@@ -27,6 +38,7 @@ export const register = asyncHandler(
     });
   }
 );
+
 export const login = asyncHandler(
   async (req, res) => {
     const result = await loginUser(
@@ -43,7 +55,6 @@ export const login = asyncHandler(
       result.refreshTokenExpiresAt
     );
 
-    // Authentication responses must not be cached.
     res.set("Cache-Control", "no-store");
 
     return res.status(200).json({
@@ -64,5 +75,63 @@ export const login = asyncHandler(
         sessionId: result.sessionId,
       },
     });
+  }
+);
+
+export const refresh = asyncHandler(
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    const rawRefreshToken =
+      req.cookies?.[
+        AUTH_COOKIES.REFRESH_TOKEN
+      ];
+
+    try {
+      const result =
+        await refreshUserSession(
+          rawRefreshToken,
+
+          {
+            userAgent: req.get("user-agent"),
+          }
+        );
+
+      setRefreshTokenCookie(
+        res,
+        result.refreshToken,
+        result.refreshTokenExpiresAt
+      );
+
+      return res.status(200).json({
+        success: true,
+
+        message: "Token refreshed successfully",
+
+        data: {
+          user: result.user,
+
+          accessToken: result.accessToken,
+
+          tokenType: "Bearer",
+
+          expiresIn:
+            result.accessTokenExpiresIn,
+
+          sessionId: result.sessionId,
+        },
+      });
+    } catch (error) {
+      // Clear invalid or revoked credentials.
+      // Preserve cookies on unexpected server errors.
+      if (
+        error instanceof AppError &&
+        [401, 403].includes(error.statusCode)
+      ) {
+        clearRefreshTokenCookie(res);
+      }
+
+      throw error;
+    }
   }
 );

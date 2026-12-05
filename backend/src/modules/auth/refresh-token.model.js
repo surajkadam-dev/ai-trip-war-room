@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
 
+import {
+  TOKEN_REVOCATION_REASONS,
+  AUTH_LIMITS,
+} from "../../constants/auth.constants.js";
+
 const { Schema, model } = mongoose;
 
 const refreshTokenSchema = new Schema(
@@ -29,6 +34,7 @@ const refreshTokenSchema = new Schema(
     expiresAt: {
       type: Date,
       required: true,
+      immutable: true,
     },
 
     revokedAt: {
@@ -38,14 +44,9 @@ const refreshTokenSchema = new Schema(
 
     revocationReason: {
       type: String,
-      enum: [
-        "rotated",
-        "logout",
-        "logout_all",
-        "token_reuse",
-        "password_changed",
-        "account_disabled",
-      ],
+      enum: Object.values(
+        TOKEN_REVOCATION_REASONS
+      ),
       default: null,
     },
 
@@ -57,17 +58,17 @@ const refreshTokenSchema = new Schema(
 
     userAgent: {
       type: String,
-      trim: true,
-      maxlength: 512,
+      maxlength: AUTH_LIMITS.MAX_USER_AGENT_LENGTH,
       default: null,
     },
   },
+
   {
     timestamps: true,
     collection: "refresh_tokens",
 
     toJSON: {
-      transform: (_doc, ret) => {
+      transform(_doc, ret) {
         delete ret.tokenHash;
         delete ret.__v;
 
@@ -77,24 +78,38 @@ const refreshTokenSchema = new Schema(
   }
 );
 
-// Automatically delete expired tokens
+// Automatically remove expired token records.
 refreshTokenSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: 0 }
 );
 
-// Find active sessions belonging to a user
+// User session queries.
 refreshTokenSchema.index({
   userId: 1,
   revokedAt: 1,
   expiresAt: 1,
 });
 
-// Find tokens belonging to the same session
+// Session-family queries.
 refreshTokenSchema.index({
   sessionId: 1,
   revokedAt: 1,
 });
+
+// Only one unrevoked token per session family.
+refreshTokenSchema.index(
+  { sessionId: 1 },
+  {
+    unique: true,
+
+    partialFilterExpression: {
+      revokedAt: null,
+    },
+
+    name: "unique_active_refresh_per_session",
+  }
+);
 
 export const RefreshToken = model(
   "RefreshToken",

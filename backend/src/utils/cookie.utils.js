@@ -40,7 +40,6 @@ export const clearRefreshTokenCookie = (
 ) => {
   res.clearCookie(
     AUTH_COOKIES.REFRESH_TOKEN,
-
     getRefreshCookieOptions()
   );
 };
