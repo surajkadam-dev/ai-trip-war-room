@@ -2,6 +2,10 @@ import {
   registerUser,
   loginUser,
   refreshUserSession,
+  logoutUserSession,
+  logoutAllUserSessions,
+  getUserSessions,
+  revokeUserSession,
 } from "./auth.service.js";
 
 import {
@@ -133,5 +137,81 @@ export const refresh = asyncHandler(
 
       throw error;
     }
+  }
+);
+
+export const logout = asyncHandler(
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    const refreshToken =
+      req.cookies?.[
+        AUTH_COOKIES.REFRESH_TOKEN
+      ];
+
+    await logoutUserSession(
+      refreshToken
+    );
+
+    clearRefreshTokenCookie(res);
+
+    return res.status(204).end();
+  }
+);
+
+export const logoutAll = asyncHandler(
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    await logoutAllUserSessions(
+      req.auth
+    );
+
+    clearRefreshTokenCookie(res);
+
+    return res.status(204).end();
+  }
+);
+
+export const listSessions = asyncHandler(
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    const sessions =
+      await getUserSessions(req.auth);
+
+    return res.status(200).json({
+      success: true,
+
+      message:
+        "Active sessions retrieved successfully",
+
+      data: {
+        sessions,
+
+        total: sessions.length,
+      },
+    });
+  }
+);
+
+export const revokeSession = asyncHandler(
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    const { sessionId } =
+      req.validated.params;
+
+    const result =
+      await revokeUserSession(
+        req.auth,
+        sessionId
+      );
+
+    if (result.isCurrentSession) {
+      clearRefreshTokenCookie(res);
+    }
+
+    return res.status(204).end();
   }
 );

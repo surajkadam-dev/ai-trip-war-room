@@ -111,10 +111,17 @@ const userSchema = new Schema(
       default: () => ({}),
     },
 
-    lastLoginAt: {
-      type: Date,
-      default: null,
-    },
+lastLoginAt: {
+  type: Date,
+  default: null,
+},
+
+authMutationVersion: {
+  type: Number,
+  default: 0,
+  min: 0,
+  select: false,
+},
   },
   {
     timestamps: true,

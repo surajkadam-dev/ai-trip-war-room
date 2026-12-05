@@ -2,18 +2,27 @@ import { Router } from "express";
 
 import { rateLimit } from "express-rate-limit";
 
+// Controllers
 import {
   register,
   login,
   refresh,
+  logout,
+  logoutAll,
+  listSessions,
+  revokeSession,
 } from "./auth.controller.js";
 
+// Validation
 import {
   registerSchema,
   loginSchema,
   refreshBodySchema,
+  logoutBodySchema,
+  sessionParamsSchema,
 } from "./auth.validation.js";
 
+// Middlewares
 import {
   validate,
 } from "../../middlewares/validate.middleware.js";
@@ -23,66 +32,99 @@ import {
 } from "../../middlewares/origin.middleware.js";
 
 import {
+  requireAuth,
+} from "../../middlewares/auth.middleware.js";
+
+// Constants
+import {
   AUTH_LIMITS,
 } from "../../constants/auth.constants.js";
 
 const router = Router();
 
-const registerLimiter = rateLimit({
-  windowMs: AUTH_LIMITS.REGISTER_WINDOW_MS,
+const createAuthLimiter = ({
+  windowMs,
+  limit,
+  message,
+  skipSuccessfulRequests = false,
+}) => {
+  return rateLimit({
+    windowMs,
+    limit,
 
-  limit: AUTH_LIMITS.REGISTER_RATE_LIMIT,
+    standardHeaders: true,
+    legacyHeaders: false,
 
-  standardHeaders: true,
-  legacyHeaders: false,
+    skipSuccessfulRequests,
 
-  message: {
-    success: false,
+    message: {
+      success: false,
+      message,
+      code: "RATE_LIMIT_EXCEEDED",
+    },
+  });
+};
+
+const registerLimiter =
+  createAuthLimiter({
+    windowMs:
+      AUTH_LIMITS.REGISTER_WINDOW_MS,
+
+    limit:
+      AUTH_LIMITS.REGISTER_RATE_LIMIT,
 
     message:
       "Too many registration attempts. Try again later.",
+  });
 
-    code: "RATE_LIMIT_EXCEEDED",
-  },
-});
+const loginLimiter =
+  createAuthLimiter({
+    windowMs:
+      AUTH_LIMITS.LOGIN_WINDOW_MS,
 
-const loginLimiter = rateLimit({
-  windowMs: AUTH_LIMITS.LOGIN_WINDOW_MS,
+    limit:
+      AUTH_LIMITS.LOGIN_RATE_LIMIT,
 
-  limit: AUTH_LIMITS.LOGIN_RATE_LIMIT,
-
-  standardHeaders: true,
-  legacyHeaders: false,
-
-  skipSuccessfulRequests: true,
-
-  message: {
-    success: false,
+    skipSuccessfulRequests: true,
 
     message:
       "Too many login attempts. Try again later.",
+  });
 
-    code: "RATE_LIMIT_EXCEEDED",
-  },
-});
+const refreshLimiter =
+  createAuthLimiter({
+    windowMs:
+      AUTH_LIMITS.REFRESH_WINDOW_MS,
 
-const refreshLimiter = rateLimit({
-  windowMs: AUTH_LIMITS.REFRESH_WINDOW_MS,
-
-  limit: AUTH_LIMITS.REFRESH_RATE_LIMIT,
-
-  standardHeaders: true,
-  legacyHeaders: false,
-
-  message: {
-    success: false,
+    limit:
+      AUTH_LIMITS.REFRESH_RATE_LIMIT,
 
     message:
       "Too many refresh requests. Try again later.",
+  });
 
-    code: "RATE_LIMIT_EXCEEDED",
-  },
-});
+const sessionLimiter =
+  createAuthLimiter({
+    windowMs:
+      AUTH_LIMITS.SESSION_WINDOW_MS,
+
+    limit:
+      AUTH_LIMITS.SESSION_RATE_LIMIT,
+
+    message:
+      "Too many session requests. Try again later.",
+  });
+
+const normalizeEmptyBody = (
+  req,
+  res,
+  next
+) => {
+  req.body ??= {};
+  next();
+};
+
+// Public authentication routes
 
 router.post(
   "/register",
@@ -113,16 +155,72 @@ router.post(
 
   requireTrustedOrigin,
 
-  // Express may leave req.body undefined
-  // when no request body is supplied.
-  (req, res, next) => {
-    req.body ??= {};
-    next();
-  },
+  normalizeEmptyBody,
 
   validate(refreshBodySchema),
 
   refresh
+);
+
+// Cookie-authenticated logout
+
+router.post(
+  "/logout",
+
+  sessionLimiter,
+
+  requireTrustedOrigin,
+
+  normalizeEmptyBody,
+
+  validate(logoutBodySchema),
+
+  logout
+);
+
+// Protected session-management routes
+
+router.post(
+  "/logout-all",
+
+  sessionLimiter,
+
+  requireTrustedOrigin,
+
+  requireAuth,
+
+  normalizeEmptyBody,
+
+  validate(logoutBodySchema),
+
+  logoutAll
+);
+
+router.get(
+  "/sessions",
+
+  sessionLimiter,
+
+  requireAuth,
+
+  listSessions
+);
+
+router.delete(
+  "/sessions/:sessionId",
+
+  sessionLimiter,
+
+  requireTrustedOrigin,
+
+  requireAuth,
+
+  validate(
+    sessionParamsSchema,
+    "params"
+  ),
+
+  revokeSession
 );
 
 export default router;

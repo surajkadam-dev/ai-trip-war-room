@@ -46,6 +46,7 @@ import {
   findUserByEmailWithPassword,
   findUserById,
   updateLastLogin,
+  acquireAuthMutationGuard,
 } from "../user/user.repository.js";
 
 // Refresh token repository
@@ -54,6 +55,11 @@ import {
   findRefreshTokenByHash,
   revokeRefreshToken,
   revokeSessionTokens,
+  revokeAllUserTokens,
+  findActiveUserSessions,
+  findOwnedActiveSession,
+  findSessionFamilyOrigins,
+  revokeOwnedSessionTokens,
 } from "./refresh-token.repository.js";
 
 // Validation
@@ -220,8 +226,19 @@ export const loginUser = async (
   try {
     await dbSession.withTransaction(
       async () => {
-        // Confirm that the account and password
-        // have not changed during login.
+    const guardResult =
+      await acquireAuthMutationGuard(
+        user._id,
+        dbSession
+      );
+
+    if (guardResult.matchedCount !== 1) {
+      throw new AppError(
+        "Invalid email or password",
+        401,
+        AUTH_ERROR_CODES.INVALID_CREDENTIALS
+      );
+    }
         const currentUser =
           await findUserByEmailWithPassword(
             email,
@@ -399,6 +416,28 @@ export const refreshUserSession = async (
             AUTH_ERROR_CODES.INVALID_REFRESH_TOKEN
           );
         }
+
+        const guardResult =
+  await acquireAuthMutationGuard(
+    storedToken.userId,
+    dbSession
+  );
+
+if (guardResult.matchedCount !== 1) {
+  await revokeSessionTokens(
+    storedToken.sessionId,
+
+    TOKEN_REVOCATION_REASONS.ACCOUNT_DISABLED,
+
+    dbSession
+  );
+
+  return refreshFailure(
+    "This account is not available",
+    AUTH_ERROR_CODES.ACCOUNT_DISABLED,
+    403
+  );
+}
 
         // 5. Enforce absolute session expiry.
         if (
@@ -586,4 +625,274 @@ export const refreshUserSession = async (
   }
 
   return outcome;
+};
+
+const SESSION_TRANSACTION_OPTIONS = {
+  readConcern: {
+    level: "snapshot",
+  },
+
+  writeConcern: {
+    w: "majority",
+  },
+
+  readPreference: "primary",
+};
+
+const runSessionTransaction = async (
+  operation
+) => {
+  const dbSession =
+    await mongoose.startSession();
+
+  try {
+    return await dbSession.withTransaction(
+      async () => {
+        return operation(dbSession);
+      },
+
+      SESSION_TRANSACTION_OPTIONS
+    );
+  } finally {
+    await dbSession.endSession();
+  }
+};
+const assertActiveSessionForMutation = async (
+  auth,
+  dbSession
+) => {
+  const guardResult =
+    await acquireAuthMutationGuard(
+      auth.userId,
+      dbSession
+    );
+
+  if (guardResult.matchedCount !== 1) {
+    throw new AppError(
+      "Authentication required",
+      401,
+      AUTH_ERROR_CODES.UNAUTHORIZED
+    );
+  }
+
+  const user = await findUserById(
+    auth.userId,
+    dbSession
+  );
+
+  if (
+    !user ||
+    user.status !== USER_STATUS.ACTIVE
+  ) {
+    throw new AppError(
+      "This account is not available",
+      403,
+      AUTH_ERROR_CODES.ACCOUNT_DISABLED
+    );
+  }
+
+  const activeSession =
+    await findOwnedActiveSession(
+      auth.userId,
+      auth.sessionId,
+      dbSession
+    );
+
+  if (!activeSession) {
+    throw new AppError(
+      "Session is no longer active",
+      401,
+      AUTH_ERROR_CODES.SESSION_REVOKED
+    );
+  }
+
+  return activeSession;
+};
+
+export const logoutUserSession = async (
+  rawRefreshToken
+) => {
+  // Logout must be idempotent.
+  // Missing or malformed cookies are safe
+  // to treat as an already-ended session.
+  const validation =
+    refreshTokenSchema.safeParse(
+      rawRefreshToken
+    );
+
+  if (!validation.success) {
+    return;
+  }
+
+  const tokenHash =
+    hashRefreshToken(validation.data);
+
+  await runSessionTransaction(
+    async (dbSession) => {
+      const storedToken =
+        await findRefreshTokenByHash(
+          tokenHash,
+          dbSession
+        );
+
+      if (!storedToken) {
+        return;
+      }
+
+      if (
+        storedToken.expiresAt.getTime() <=
+        Date.now()
+      ) {
+        return;
+      }
+
+      // Serialize logout against refresh.
+      await acquireAuthMutationGuard(
+        storedToken.userId,
+        dbSession
+      );
+
+      // A recently rotated token can still
+      // identify the session family.
+      await revokeOwnedSessionTokens(
+        storedToken.userId,
+
+        storedToken.sessionId,
+
+        TOKEN_REVOCATION_REASONS.LOGOUT,
+
+        dbSession
+      );
+    }
+  );
+};
+
+export const logoutAllUserSessions = async (
+  auth
+) => {
+  return runSessionTransaction(
+    async (dbSession) => {
+      await assertActiveSessionForMutation(
+        auth,
+        dbSession
+      );
+
+      const result =
+        await revokeAllUserTokens(
+          auth.userId,
+
+          TOKEN_REVOCATION_REASONS.LOGOUT_ALL,
+
+          dbSession
+        );
+
+      return {
+        revokedTokenCount:
+          result.modifiedCount,
+      };
+    }
+  );
+};
+export const getUserSessions = async (
+  auth
+) => {
+  const sessions =
+    await findActiveUserSessions(
+      auth.userId
+    );
+
+  const userObjectId =
+    new mongoose.Types.ObjectId(
+      auth.userId
+    );
+
+  const origins =
+    await findSessionFamilyOrigins(
+      userObjectId,
+
+      sessions.map(
+        (session) => session.sessionId
+      )
+    );
+
+  const originMap = new Map(
+    origins.map((origin) => [
+      origin._id,
+      origin.sessionCreatedAt,
+    ])
+  );
+
+  return sessions.map((session) => ({
+    sessionId: session.sessionId,
+
+    userAgent: session.userAgent,
+
+    isCurrent:
+      session.sessionId === auth.sessionId,
+
+    createdAt:
+      originMap.get(session.sessionId) ??
+      session.createdAt,
+
+    lastRefreshedAt: session.createdAt,
+
+    expiresAt: session.expiresAt,
+  }));
+};
+
+export const revokeUserSession = async (
+  auth,
+  targetSessionId
+) => {
+  return runSessionTransaction(
+    async (dbSession) => {
+      await assertActiveSessionForMutation(
+        auth,
+        dbSession
+      );
+
+      const targetSession =
+        await findOwnedActiveSession(
+          auth.userId,
+
+          targetSessionId,
+
+          dbSession
+        );
+
+      if (!targetSession) {
+        throw new AppError(
+          "Session not found",
+          404,
+          AUTH_ERROR_CODES.SESSION_NOT_FOUND
+        );
+      }
+
+      const result =
+        await revokeOwnedSessionTokens(
+          auth.userId,
+
+          targetSessionId,
+
+          TOKEN_REVOCATION_REASONS.SESSION_REVOKED,
+
+          dbSession
+        );
+
+      if (result.modifiedCount === 0) {
+        throw new AppError(
+          "Session not found",
+          404,
+          AUTH_ERROR_CODES.SESSION_NOT_FOUND
+        );
+      }
+
+      return {
+        sessionId: targetSessionId,
+
+        isCurrentSession:
+          targetSessionId === auth.sessionId,
+      };
+    }
+  );
 };

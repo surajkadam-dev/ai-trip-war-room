@@ -14,7 +14,11 @@
     "test:chat": "node scripts/test-chat.js",
     "test:interaction": "node scripts/test-interaction.js",
     "test:event": "node scripts/test-trip-event.js",
-    "test:registration": "node scripts/test-registration.js"
+    "test:registration": "node scripts/test-registration.js",
+    "test:session": "node scripts/test-session.js",
+    "test:login":"node scripts/test-login.js",
+    "test:refresh":"node scripts/test-refresh.js",
+    "test:auth": "npm run test:registration && npm run test:login && npm run test:refresh && npm run test:session"
   },
   "keywords": [],
   "author": "",

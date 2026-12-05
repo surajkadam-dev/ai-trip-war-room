@@ -48,17 +48,47 @@ export const updateLastLogin = async (
   dbSession = null
 ) => {
   return User.updateOne(
-    {
-      _id: userId,
-    },
+    { _id: userId },
+
     {
       $set: {
         lastLoginAt: new Date(),
       },
     },
+
     {
       session: dbSession,
       runValidators: true,
+    }
+  );
+};
+
+// Serialize authentication mutations
+// belonging to the same user.
+export const acquireAuthMutationGuard = async (
+  userId,
+  dbSession
+) => {
+  if (!dbSession?.inTransaction()) {
+    throw new Error(
+      "Authentication mutation guard requires an active transaction"
+    );
+  }
+
+  return User.updateOne(
+    {
+      _id: userId,
+    },
+
+    {
+      $inc: {
+        authMutationVersion: 1,
+      },
+    },
+
+    {
+      session: dbSession,
+      timestamps: false,
     }
   );
 };

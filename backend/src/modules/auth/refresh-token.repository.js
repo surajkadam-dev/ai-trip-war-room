@@ -1,4 +1,6 @@
-import { RefreshToken } from "./refresh-token.model.js";
+import {
+  RefreshToken,
+} from "./refresh-token.model.js";
 
 import {
   TOKEN_REVOCATION_REASONS,
@@ -137,4 +139,89 @@ export const findActiveUserSessions = async (
     })
     .session(dbSession)
     .lean();
+};
+
+// Find an active session belonging
+// to a specific user.
+export const findOwnedActiveSession = async (
+  userId,
+  sessionId,
+  dbSession = null
+) => {
+  return RefreshToken.findOne({
+    userId,
+    sessionId,
+    revokedAt: null,
+
+    expiresAt: {
+      $gt: new Date(),
+    },
+  })
+    .session(dbSession)
+    .lean();
+};
+
+// Find the original token record for
+// each session family.
+export const findSessionFamilyOrigins = async (
+  userId,
+  sessionIds,
+  dbSession = null
+) => {
+  return RefreshToken.aggregate([
+    {
+      $match: {
+        userId,
+        sessionId: {
+          $in: sessionIds,
+        },
+      },
+    },
+
+    {
+      $sort: {
+        createdAt: 1,
+        _id: 1,
+      },
+    },
+
+    {
+      $group: {
+        _id: "$sessionId",
+
+        sessionCreatedAt: {
+          $first: "$createdAt",
+        },
+      },
+    },
+  ]).session(dbSession);
+};
+
+// Revoke a session only if it belongs
+// to the authenticated user.
+export const revokeOwnedSessionTokens = async (
+  userId,
+  sessionId,
+  reason = TOKEN_REVOCATION_REASONS.SESSION_REVOKED,
+  dbSession = null
+) => {
+  return RefreshToken.updateMany(
+    {
+      userId,
+      sessionId,
+      revokedAt: null,
+    },
+
+    {
+      $set: {
+        revokedAt: new Date(),
+        revocationReason: reason,
+      },
+    },
+
+    {
+      runValidators: true,
+      session: dbSession,
+    }
+  );
 };
