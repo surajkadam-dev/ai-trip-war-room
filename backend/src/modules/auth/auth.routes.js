@@ -4,10 +4,12 @@ import { rateLimit } from "express-rate-limit";
 
 import {
   register,
+  login,
 } from "./auth.controller.js";
 
 import {
   registerSchema,
+  loginSchema,
 } from "./auth.validation.js";
 
 import {
@@ -38,6 +40,26 @@ const registerLimiter = rateLimit({
   },
 });
 
+const loginLimiter = rateLimit({
+  windowMs: AUTH_LIMITS.LOGIN_WINDOW_MS,
+
+  limit: AUTH_LIMITS.LOGIN_RATE_LIMIT,
+
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  skipSuccessfulRequests: true,
+
+  message: {
+    success: false,
+
+    message:
+      "Too many login attempts. Try again later.",
+
+    code: "RATE_LIMIT_EXCEEDED",
+  },
+});
+
 router.post(
   "/register",
 
@@ -46,6 +68,16 @@ router.post(
   validate(registerSchema),
 
   register
+);
+
+router.post(
+  "/login",
+
+  loginLimiter,
+
+  validate(loginSchema),
+
+  login
 );
 
 export default router;

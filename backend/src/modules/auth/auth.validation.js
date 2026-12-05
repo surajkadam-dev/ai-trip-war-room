@@ -35,3 +35,26 @@ export const registerSchema = z
       ),
   })
   .strict();
+export const loginSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Invalid email address")
+      .max(254),
+
+    password: z
+      .string()
+      .min(1, "Password is required")
+      .refine(
+        (value) =>
+          Buffer.byteLength(value, "utf8") <=
+          AUTH_LIMITS.PASSWORD_MAX_BYTES,
+
+        {
+          message: "Password cannot exceed 72 bytes",
+        }
+      ),
+  })
+  .strict();

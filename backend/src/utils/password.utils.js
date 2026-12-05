@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 
 import {
   AUTH_LIMITS,
@@ -35,4 +36,18 @@ export const comparePassword = async (
     password,
     passwordHash
   );
+};
+
+let dummyPasswordHashPromise;
+
+export const getDummyPasswordHash = async () => {
+  if (!dummyPasswordHashPromise) {
+    dummyPasswordHashPromise = bcrypt.hash(
+      randomBytes(32).toString("hex"),
+
+      AUTH_LIMITS.BCRYPT_SALT_ROUNDS
+    );
+  }
+
+  return dummyPasswordHashPromise;
 };

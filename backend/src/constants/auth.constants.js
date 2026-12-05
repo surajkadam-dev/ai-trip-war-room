@@ -6,6 +6,11 @@ export const AUTH_LIMITS = Object.freeze({
 
   REGISTER_RATE_LIMIT: 10,
   REGISTER_WINDOW_MS: 60 * 60 * 1000,
+
+  LOGIN_RATE_LIMIT: 10,
+  LOGIN_WINDOW_MS: 15 * 60 * 1000,
+
+  MAX_USER_AGENT_LENGTH: 512,
 });
 
 export const AUTH_ERROR_CODES = Object.freeze({
@@ -22,4 +27,13 @@ export const AUTH_ERROR_CODES = Object.freeze({
   REFRESH_TOKEN_REUSED: "REFRESH_TOKEN_REUSED",
 
   VALIDATION_ERROR: "VALIDATION_ERROR",
+});
+
+export const AUTH_COOKIES = Object.freeze({
+  REFRESH_TOKEN: "refreshToken",
+  PATH: "/api/v1/auth",
+});
+
+export const AUTH_TOKEN_TYPES = Object.freeze({
+  ACCESS: "access",
 });
