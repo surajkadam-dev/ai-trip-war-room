@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+import {
+  AUTH_LIMITS,
+} from "../../constants/auth.constants.js";
+
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must contain at least 2 characters")
+      .max(100, "Name is too long"),
+
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Invalid email address")
+      .max(254),
+
+    password: z
+      .string()
+      .min(
+        AUTH_LIMITS.PASSWORD_MIN_LENGTH,
+        "Password must contain at least 12 characters"
+      )
+      .refine(
+        (value) =>
+          Buffer.byteLength(value, "utf8") <=
+          AUTH_LIMITS.PASSWORD_MAX_BYTES,
+        {
+          message: "Password cannot exceed 72 bytes",
+        }
+      ),
+  })
+  .strict();

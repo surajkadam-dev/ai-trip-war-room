@@ -3,11 +3,18 @@ import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { rateLimit } from "express-rate-limit";
+import cookieParser from "cookie-parser";
+import apiRoutes from "./routes/index.js";
 import { randomUUID } from "node:crypto";
 
 import { env } from "./config/env.js";
 import logger from "./config/logger.js";
 import { isDatabaseConnected } from "./config/database.js";
+import {
+  notFound,
+  errorHandler,
+} from "./middlewares/error.middleware.js";
+
 
 const app = express();
 
@@ -29,6 +36,7 @@ app.use(
 
 // Security middleware
 app.use(helmet());
+app.use(cookieParser());
 
 app.use(
   cors({
@@ -46,6 +54,8 @@ app.use(
     limit: "1mb",
   })
 );
+
+app.use("/api/v1", apiRoutes);
 
 // API rate limiting
 app.use(
@@ -93,33 +103,10 @@ app.get("/health/ready", (req, res) => {
   });
 });
 
-// Not found handler
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found",
-    requestId: req.id,
-  });
-});
+app.use(notFound);
 
-// Centralized error handler
-app.use((err, req, res, next) => {
-  if (res.headersSent) {
-    return next(err);
-  }
+app.use(errorHandler);
 
-  req.log.error({ err }, "Request failed");
 
-  const statusCode = err.statusCode || err.status || 500;
-
-  res.status(statusCode).json({
-    success: false,
-    message:
-      statusCode >= 500
-        ? "Internal server error"
-        : err.message,
-    requestId: req.id,
-  });
-});
 
 export default app;
